@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-[#FFFDF7]">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>PocketFlow - Double-Entry Personal Finance</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cream: '#FFFDF7',
+            card: '#F9F6EE',
+            terracotta: '#E07A5F',
+            'terracotta-dark': '#C8654B',
+            sage: '#81B29A',
+            gold: '#F2CC8F',
+            slate: '#3D405B',
+            taupe: '#8D8D8D'
+          },
+          borderRadius: {
+            '2xl': '1rem',
+            '3xl': '1.5rem',
+            '4xl': '2rem'
+          }
+        }
+      }
+    }
+  </script>
+  
+  <!-- Lucide Icons & Chart.js CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    body {
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+  </style>
+</head>
+<body class="h-full text-slate flex flex-col justify-between overflow-hidden antialiased select-none">
+
+  <!-- TOP APP HEADER -->
+  <header class="px-5 pt-10 pb-3 bg-cream/80 backdrop-blur-md sticky top-0 z-20 flex justify-between items-center border-b border-stone-200/50 shrink-0">
+    <div class="flex items-center space-x-2">
+      <div class="w-8 h-8 rounded-full bg-terracotta text-white flex items-center justify-center font-bold text-lg shadow-sm">P</div>
+      <h1 class="text-xl font-bold tracking-tight text-slate">Pocket<span class="text-terracotta">Flow</span></h1>
+    </div>
+    <div id="header-date" class="text-xs font-semibold px-3 py-1 rounded-full bg-card border border-stone-200 text-taupe"></div>
+  </header>
+
+  <!-- MAIN VIEWPORT CONTAINER -->
+  <main id="app-container" class="flex-1 overflow-y-auto no-scrollbar px-4 pt-4 pb-28">
+
+    <!-- TAB 1: HOME -->
+    <section id="tab-home" class="tab-content space-y-4">
+      <div class="bg-card border border-stone-200/80 rounded-3xl p-5 shadow-sm relative overflow-hidden">
+        <div class="flex justify-between items-start mb-3">
+          <div>
+            <span class="text-xs uppercase tracking-wider font-bold text-taupe">Target Monthly Saving</span>
+            <div class="text-2xl font-black text-slate mt-0.5" id="home-savings-text">$0 / $0</div>
+          </div>
+          <span id="savings-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-sage/20 text-sage">0%</span>
+        </div>
+        <div class="w-full bg-stone-200/80 h-3.5 rounded-full overflow-hidden">
+          <div id="home-savings-bar" class="bg-sage h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="bg-gradient-to-br from-terracotta to-terracotta-dark text-white rounded-3xl p-6 shadow-md text-center relative">
+        <span class="text-xs font-semibold tracking-wider uppercase opacity-80">Daily Spendable Allowance</span>
+        <div class="text-4xl font-extrabold mt-1 tracking-tight" id="daily-allowance-amount">$0.00</div>
+        <p class="text-xs mt-2 opacity-90 font-medium" id="daily-allowance-sub">Calculated for remaining days this month</p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div class="bg-card border border-stone-200/70 p-4 rounded-2xl">
+          <div class="flex items-center space-x-2 text-sage mb-1">
+            <i data-lucide="arrow-down-left" class="w-4 h-4"></i>
+            <span class="text-xs font-bold uppercase tracking-wider text-taupe">Income MTD</span>
+          </div>
+          <div id="home-mtd-income" class="text-lg font-extrabold text-slate">$0.00</div>
+        </div>
+        <div class="bg-card border border-stone-200/70 p-4 rounded-2xl">
+          <div class="flex items-center space-x-2 text-terracotta mb-1">
+            <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+            <span class="text-xs font-bold uppercase tracking-wider text-taupe">Spent MTD</span>
+          </div>
+          <div id="home-mtd-expenses" class="text-lg font-extrabold text-slate">$0.00</div>
+        </div>
+      </div>
+
+      <div class="pt-2">
+        <div class="flex justify-between items-center mb-3">
+          <h3 class="font-bold text-slate text-base">Recent Activity</h3>
+          <button onclick="switchTab('transactions')" class="text-xs font-bold text-terracotta hover:underline">View All</button>
+        </div>
+        <div id="home-recent-list" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: TRANSACTIONS (FEED) -->
+    <section id="tab-transactions" class="tab-content hidden space-y-4">
+      <div class="grid grid-cols-3 gap-2">
+        <div class="bg-card p-3 rounded-2xl border border-stone-200/70 text-center">
+          <span class="text-[10px] font-bold text-taupe uppercase">Income</span>
+          <div id="tx-summary-income" class="text-sm font-bold text-sage mt-0.5">$0</div>
+        </div>
+        <div class="bg-card p-3 rounded-2xl border border-stone-200/70 text-center">
+          <span class="text-[10px] font-bold text-taupe uppercase">Expense</span>
+          <div id="tx-summary-expense" class="text-sm font-bold text-terracotta mt-0.5">$0</div>
+        </div>
+        <div class="bg-card p-3 rounded-2xl border border-stone-200/70 text-center">
+          <span class="text-[10px] font-bold text-taupe uppercase">Surplus</span>
+          <div id="tx-summary-surplus" class="text-sm font-bold text-slate mt-0.5">$0</div>
+        </div>
+      </div>
+
+      <div class="flex space-x-2 overflow-x-auto no-scrollbar py-1" id="tx-account-chips"></div>
+      <div id="tx-feed" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 3: ACCOUNT BALANCES -->
+    <section id="tab-accounts" class="tab-content hidden space-y-4">
+      <div class="bg-slate text-white p-6 rounded-3xl shadow-md">
+        <span class="text-xs font-semibold tracking-wider uppercase opacity-70">Total Net Liquidity</span>
+        <div id="accounts-net-worth" class="text-3xl font-black mt-1">$0.00</div>
+        <div class="flex space-x-4 mt-3 pt-3 border-t border-stone-600/50 text-xs">
+          <div><span class="opacity-70">Assets (Dr):</span> <span id="total-assets-val" class="font-bold text-sage">$0</span></div>
+          <div><span class="opacity-70">Liabilities (Cr):</span> <span id="total-liabilities-val" class="font-bold text-gold">$0</span></div>
+        </div>
+      </div>
+
+      <div class="flex space-x-2">
+        <button onclick="openModal('modal-transfer')" class="flex-1 bg-terracotta text-white py-2.5 rounded-2xl text-xs font-bold flex items-center justify-center space-x-1 shadow-sm">
+          <i data-lucide="arrow-left-right" class="w-4 h-4"></i>
+          <span>Transfer Funds</span>
+        </button>
+        <button onclick="openModal('modal-reconcile')" class="flex-1 bg-card border border-stone-300 text-slate py-2.5 rounded-2xl text-xs font-bold flex items-center justify-center space-x-1">
+          <i data-lucide="sliders" class="w-4 h-4"></i>
+          <span>Reconcile Balance</span>
+        </button>
+      </div>
+
+      <div id="accounts-list" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 4: BUDGET -->
+    <section id="tab-budget" class="tab-content hidden space-y-4">
+      <div class="flex justify-between items-center">
+        <div>
+          <h2 class="text-lg font-bold text-slate">Category Spending Caps</h2>
+          <p class="text-xs text-taupe">Stop money leaks before they happen</p>
+        </div>
+        <button onclick="openBudgetCapModal()" class="bg-terracotta text-white p-2 rounded-xl text-xs font-bold flex items-center space-x-1">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Add Cap</span>
+        </button>
+      </div>
+
+      <div class="bg-card p-4 rounded-3xl border border-stone-200/80">
+        <canvas id="budgetChart" class="w-full h-48"></canvas>
+      </div>
+
+      <div id="budget-caps-list" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 5: SETUP -->
+    <section id="tab-setup" class="tab-content hidden space-y-5">
+      <div>
+        <h2 class="text-lg font-bold text-slate">PocketFlow Setup</h2>
+        <p class="text-xs text-taupe">Configure ledger accounts and baseline financial goals</p>
+      </div>
+
+      <div class="bg-card p-5 rounded-3xl border border-stone-200/80 space-y-4">
+        <h3 class="font-bold text-sm text-slate flex items-center space-x-2">
+          <i data-lucide="target" class="w-4 h-4 text-terracotta"></i>
+          <span>Monthly Income & Savings Baseline</span>
+        </h3>
+        <form id="form-user-settings" onsubmit="handleSaveSettings(event)" class="space-y-3">
+          <div>
+            <label class="text-xs font-bold text-taupe block mb-1">Estimated Monthly Income ($)</label>
+            <input type="number" step="0.01" id="setup-income" class="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta" required>
+          </div>
+          <div>
+            <label class="text-xs font-bold text-taupe block mb-1">Target Monthly Savings Goal ($)</label>
+            <input type="number" step="0.01" id="setup-savings-goal" class="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta" required>
+          </div>
+          <button type="submit" class="w-full bg-slate text-white py-2.5 rounded-xl font-bold text-xs shadow-sm">Save Preferences</button>
+        </form>
+      </div>
+
+      <div class="bg-card p-5 rounded-3xl border border-stone-200/80 space-y-4">
+        <h3 class="font-bold text-sm text-slate flex items-center space-x-2">
+          <i data-lucide="wallet" class="w-4 h-4 text-terracotta"></i>
+          <span>Add Double-Entry Ledger Account</span>
+        </h3>
+        <form id="form-add-account" onsubmit="handleAddAccount(event)" class="space-y-3">
+          <div>
+            <label class="text-xs font-bold text-taupe block mb-1">Account Name</label>
+            <input type="text" id="account-name" placeholder="e.g. HSBC Credit Card, Cash" class="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-sm focus:outline-none" required>
+          </div>
+          <div>
+            <label class="text-xs font-bold text-taupe block mb-1">Account Type</label>
+            <div class="grid grid-cols-4 gap-1" id="type-selector">
+              <button type="button" onclick="selectAccType('cash')" class="acc-type-btn bg-terracotta text-white py-1.5 rounded-xl text-xs font-bold">Cash</button>
+              <button type="button" onclick="selectAccType('bank')" class="acc-type-btn bg-white border border-stone-300 py-1.5 rounded-xl text-xs font-bold text-slate">Bank</button>
+              <button type="button" onclick="selectAccType('credit_card')" class="acc-type-btn bg-white border border-stone-300 py-1.5 rounded-xl text-xs font-bold text-slate">Credit</button>
+              <button type="button" onclick="selectAccType('e_wallet')" class="acc-type-btn bg-white border border-stone-300 py-1.5 rounded-xl text-xs font-bold text-slate">eWallet</button>
+            </div>
+            <input type="hidden" id="account-type" value="cash" required>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-xs font-bold text-sage block mb-1">Debit Opening (Dr. $)</label>
+              <input type="number" step="0.01" id="account-dr" class="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-sm focus:outline-none" value="0">
+            </div>
+            <div>
+              <label class="text-xs font-bold text-gold block mb-1">Credit Opening (Cr. $)</label>
+              <input type="number" step="0.01" id="account-cr" class="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-sm focus:outline-none" value="0">
+            </div>
+          </div>
+          <button type="submit" class="w-full bg-terracotta text-white py-2.5 rounded-xl font-bold text-xs shadow-sm">Add Account to Ledger</button>
+        </form>
+      </div>
+
+      <div class="pt-2 flex justify-between space-x-2">
+        <button onclick="seedDemoData()" class="flex-1 bg-stone-200 text-slate py-2 rounded-xl text-xs font-bold">Load Demo Data</button>
+        <button onclick="clearAllData()" class="flex-1 bg-red-100 text-red-600 py-2 rounded-xl text-xs font-bold">Clear All Data</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- FLOATING ACTION BUTTON -->
+  <div class="fixed bottom-20 right-5 z-30">
+    <div id="fab-menu" class="hidden mb-3 space-y-2 flex flex-col items-end">
+      <button onclick="openModal('modal-expense-income'); toggleFabMenu();" class="bg-slate text-white px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold flex items-center space-x-2 active:scale-95">
+        <i data-lucide="plus-circle" class="w-4 h-4 text-sage"></i>
+        <span>Record Expense / Income</span>
+      </button>
+      <button onclick="openModal('modal-transfer'); toggleFabMenu();" class="bg-slate text-white px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold flex items-center space-x-2 active:scale-95">
+        <i data-lucide="arrow-left-right" class="w-4 h-4 text-gold"></i>
+        <span>Transfer Money</span>
+      </button>
+    </div>
+    <button id="fab-main" onclick="toggleFabMenu()" class="w-14 h-14 bg-terracotta text-white rounded-full flex items-center justify-center shadow-xl hover:bg-terracotta-dark active:scale-90">
+      <i data-lucide="plus" class="w-7 h-7"></i>
+    </button>
+  </div>
+
+  <!-- BOTTOM NAVIGATION BAR -->
+  <nav class="fixed bottom-0 left-0 right-0 bg-card/95 backdrop-blur-lg border-t border-stone-200/80 px-2 py-2 z-20">
+    <div class="flex justify-around items-center">
+      <button onclick="switchTab('home')" id="nav-home" class="nav-btn flex flex-col items-center py-1 px-3 rounded-2xl text-terracotta">
+        <i data-lucide="home" class="w-5 h-5"></i>
+        <span class="text-[10px] font-bold mt-0.5">Home</span>
+      </button>
+      <button onclick="switchTab('transactions')" id="nav-transactions" class="nav-btn flex flex-col items-center py-1 px-3 rounded-2xl text-taupe">
+        <i data-lucide="arrow-left-right" class="w-5 h-5"></i>
+        <span class="text-[10px] font-bold mt-0.5">Feed</span>
+      </button>
+      <button onclick="switchTab('accounts')" id="nav-accounts" class="nav-btn flex flex-col items-center py-1 px-3 rounded-2xl text-taupe">
+        <i data-lucide="landmark" class="w-5 h-5"></i>
+        <span class="text-[10px] font-bold mt-0.5">Balances</span>
+      </button>
+      <button onclick="switchTab('budget')" id="nav-budget" class="nav-btn flex flex-col items-center py-1 px-3 rounded-2xl text-taupe">
+        <i data-lucide="pie-chart" class="w-5 h-5"></i>
+        <span class="text-[10px] font-bold mt-0.5">Budget</span>
+      </button>
+      <button onclick="switchTab('setup')" id="nav-setup" class="nav-btn flex flex-col items-center py-1 px-3 rounded-2xl text-taupe">
+        <i data-lucide="settings" class="w-5 h-5"></i>
+        <span class="text-[10px] font-bold mt-0.5">Setup</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- MODALS -->
+  <div id="modal-expense-income" class="fixed inset-0 bg-slate/50 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-cream w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b border-stone-200 pb-3">
+        <h3 id="modal-tx-title" class="font-bold text-slate text-base">Record Transaction</h3>
+        <button onclick="closeModal('modal-expense-income')" class="text-taupe hover:text-slate"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <form id="form-transaction" onsubmit="handleCreateTransaction(event)" class="space-y-3">
+        <input type="hidden" id="tx-edit-id" value="">
+        <div class="grid grid-cols-2 gap-2 bg-stone-200/70 p-1 rounded-2xl">
+          <button type="button" id="type-btn-expense" onclick="setTxType('expense')" class="py-2 rounded-xl text-xs font-bold bg-terracotta text-white shadow-sm">Expense</button>
+          <button type="button" id="type-btn-income" onclick="setTxType('income')" class="py-2 rounded-xl text-xs font-bold text-slate">Income</button>
+        </div>
+        <input type="hidden" id="tx-type" value="expense">
+
+        <div>
+          <label class="text-xs font-bold text-taupe block mb-1">Amount ($)</label>
+          <input type="number" step="0.01" id="tx-amount" class="w-full bg-white border border-stone-300 rounded-2xl px-4 py-3 text-xl font-bold text-slate focus:outline-none focus:ring-2 focus:ring-terracotta" placeholder="0.00" required>
+        </div>
+
+        <div id="category-container">
+          <label class="text-xs font-bold text-taupe block mb-1">Category</label>
+          <select id="tx-category" class="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta">
+            <option value="Dining Out">🍽️ Dining Out</option>
+            <option value="Groceries">🛒 Groceries</option>
+            <option value="Coffee">☕ Coffee & Snacks</option>
+            <option value="Transportation">🚗 Transportation</option>
+            <option value="Subscriptions">📱 Subscriptions</option>
+            <option value="Shopping">🛍️ Shopping</option>
+            <option value="Bills & Utilities">⚡ Bills & Utilities</option>
+            <option value="General">📦 General / Misc</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="text-xs font-bold text-taupe block mb-1">Payment Account</label>
+          <select id="tx-account" class="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-terracotta" required></select>
+        </div>
+
+        <div>
+          <label class="text-xs font-bold text-taupe block mb-1">Date & Time</label>
+          <input type="datetime-local" id="tx-date" class="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-sm focus:outline-none" required>
+        </div>
+
+        <div>
+          <label class="text-xs font-bold text-taupe block mb-1">Note / Merchant</label>
+          <input type="text" id="tx-note" placeholder="e.g. Starbucks Coffee" class="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-sm focus:outline-none">
+        </div>
+
+        <button type="submit" class="w-full bg-terracotta text-white py-3 rounded-2xl font-bold text-sm shadow-md mt-2">Save Entry</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="modal-transfer" class="fixed inset-0 bg-slate/50 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-cream w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b border-stone-200 pb-3">
+        <h3 class="font-bold text-slate text-base">Inter-Account Transfer</h3>
+        <button onclick="closeModal('modal-transfer')" class="text-taupe hover:text-slate"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <form id="form-transfer" onsubmit="handleCreateTransfer(event)" class="space-y-3">
+        <div>
+          <label class="text-xs font-bold text-taupe block mb-1">From Account (Source)</label>
+          <select id="transfer-from" class="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-sm focus:outline-none" required></select>
+        </div>
+        <div>
+          <label class="text-xs font-bold text-taupe block mb-1">To Account (Destination)</label>
+          <select id="transfer-to" class="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-sm focus:outline-none" required></select>
+        </div>
+        <div>
+          <label class="text-xs font-bold text-taupe block mb-1">Transfer Amount ($)</label>
+          <input type="number" step="0.01" id="transfer-amount" class="w-full bg-white border border-stone-300 rounded-2xl px-4 py-3 text-xl font-bold text-slate focus:outline-none" placeholder="0.00" required>
+        </div>
+        <div>
+          <label class="text-xs font-bold text-taupe block mb-1">Date & Time</label>
+          <input type="datetime-local" id="transfer-date" class="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-sm focus:outline-none" required>
+        </div>
+        <div>
+          <label class="text-xs font-bold text-taupe block mb-1">Optional Note</label>
+          <input type="text" id="transfer-note" placeholder="e.g. Credit Card Repayment" class="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-sm focus:outline-none">
+        </div>
+        <button type="submit" class="w-full bg-slate text-white py-3 rounded-2xl font-bold text-sm shadow-md mt-2">Execute Transfer</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="modal-reconcile" class="fixed inset-0 bg-slate/50 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-cream w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 space-y-4">
+      <div class="flex justify-between items-center border-b border-stone-200 pb-3">
+        <h3 class="font-bold text-slate text-base">Reconcile Account Balance</h3>
+        <button onclick="closeModal('modal-reconcile')" class="text-taupe hover:text-slate"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <form id="form-reconcile" onsubmit="handleReconcile(event)" class="space-y-3">
+        <div>
+          <label class="text-xs font-bold text-taupe block mb-1">Select Account</label>
+          <select id="reconcile-account" class="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-sm focus:outline-none" required></select>
+        </div>
+        <div>
+          <label class="text-xs font-bold text-taupe block mb-1">Actual Real Balance ($)</label>
+          <input type="number" step="0.01" id="reconcile-actual" class="w-full bg-white border border-stone-300 rounded-2xl px-4 py-3 text-xl font-bold text-slate focus:outline-none" placeholder="0.00" required>
+        </div>
+        <p class="text-[11px] text-taupe">Calculates difference and adjusts ledger immediately.</p>
+        <button type="submit" class="w-full bg-sage text-white py-3 rounded-2xl font-bold text-sm shadow-md">Adjust Balance</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="modal-budget-cap" class="fixed inset-0 bg-slate/50 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-cream w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 space-y-4">
+      <div class="flex justify-between items-center border-b border-stone-200 pb-3">
+        <h3 id="budget-cap-modal-title" class="font-bold text-slate text-base">Set Category Cap</h3>
+        <button onclick="closeModal('modal-budget-cap')" class="text-taupe hover:text-slate"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <form id="form-budget-cap" onsubmit="handleSetBudgetCap(event)" class="space-y-3">
+        <input type="hidden" id="budget-cap-id" value="">
+        <div>
+          <label class="text-xs font-bold text-taupe block mb-1">Category</label>
+          <select id="budget-category" class="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-sm focus:outline-none">
+            <option value="Dining Out">🍽️ Dining Out</option>
+            <option value="Groceries">🛒 Groceries</option>
+            <option value="Coffee">☕ Coffee & Snacks</option>
+            <option value="Transportation">🚗 Transportation</option>
+            <option value="Subscriptions">📱 Subscriptions</option>
+            <option value="Shopping">🛍️ Shopping</option>
+            <option value="Bills & Utilities">⚡ Bills & Utilities</option>
+            <option value="General">📦 General / Misc</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-xs font-bold text-taupe block mb-1">Monthly Limit ($)</label>
+          <input type="number" step="0.01" id="budget-limit" class="w-full bg-white border border-stone-300 rounded-2xl px-4 py-3 text-xl font-bold text-slate focus:outline-none" placeholder="300.00" required>
+        </div>
+        <button type="submit" id="budget-cap-submit-btn" class="w-full bg-terracotta text-white py-3 rounded-2xl font-bold text-sm shadow-md">Save Budget Limit</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="modal-edit-account" class="fixed inset-0 bg-slate/50 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-cream w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b border-stone-200 pb-3">
+        <h3 class="font-bold text-slate text-base">Edit Account Info</h3>
+        <button onclick="closeModal('modal-edit-account')" class="text-taupe hover:text-slate"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <form id="form-edit-account" onsubmit="handleSaveEditedAccount(event)" class="space-y-3">
+        <input type="hidden" id="edit-account-id">
+        <div>
+          <label class="text-xs font-bold text-taupe block mb-1">Account Name</label>
+          <input type="text" id="edit-account-name" class="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-sm focus:outline-none" required>
+        </div>
+        <div>
+          <label class="text-xs font-bold text-taupe block mb-1">Account Type</label>
+          <select id="edit-account-type" class="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-sm focus:outline-none" required>
+            <option value="cash">Cash</option>
+            <option value="bank">Bank</option>
+            <option value="credit_card">Credit Card</option>
+            <option value="e_wallet">eWallet</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-xs font-bold text-sage block mb-1">Debit Balance (Dr. $)</label>
+            <input type="number" step="0.01" id="edit-account-dr" class="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-sm focus:outline-none" required>
+          </div>
+          <div>
+            <label class="text-xs font-bold text-gold block mb-1">Credit Balance (Cr. $)</label>
+            <input type="number" step="0.01" id="edit-account-cr" class="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-sm focus:outline-none" required>
+          </div>
+        </div>
+        <button type="submit" class="w-full bg-terracotta text-white py-3 rounded-2xl font-bold text-sm shadow-md mt-2">Save Account Changes</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- APPLICATION LOGIC & DATABASE BINDINGS -->
+  <script>
+    const DB_NAME = 'PocketFlowDB';
+    const DB_VERSION = 1;
+    let db = null;
+    let chartInstance = null;
+    let selectedFilterAccount = 'all';
+
+    const defaultSettings = {
+      id: 'user_settings',
+      monthly_income: 4500,
+      monthly_savings_goal: 800,
+      currency_symbol: '$'
+    };
+
+    const defaultAccounts = [
+      { id: 'acc-1', name: 'Main Cash', type: 'cash', dr_amount: 350, cr_amount: 0, net_balance: 350 },
+      { id: 'acc-2', name: 'HSBC Credit Card', type: 'credit_card', dr_amount: 0, cr_amount: 420, net_balance: -420 },
+      { id: 'acc-3', name: 'Standard Chartered', type: 'bank', dr_amount: 5200, cr_amount: 0, net_balance: 5200 },
+      { id: 'acc-4', name: 'PayMe / e-Wallet', type: 'e_wallet', dr_amount: 180, cr_amount: 0, net_balance: 180 }
+    ];
+
+    const defaultBudgets = [
+      { id: 'b-1', category_name: 'Dining Out', monthly_limit: 400 },
+      { id: 'b-2', category_name: 'Coffee', monthly_limit: 80 },
+      { id: 'b-3', category_name: 'Subscriptions', monthly_limit: 60 }
+    ];
+
+    function initDB() {
+      return new Promise((resolve) => {
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+        request.onupgradeneeded = (e) => {
+          const dbRef = e.target.result;
+          if (!dbRef.objectStoreNames.contains('Accounts')) dbRef.createObjectStore('Accounts', { keyPath: 'id' });
+          if (!dbRef.objectStoreNames.contains('Transactions')) dbRef.createObjectStore('Transactions', { keyPath: 'id' });
+          if (!dbRef.objectStoreNames.contains('Budgets')) dbRef.createObjectStore('Budgets', { keyPath: 'id' });
+          if (!dbRef.objectStoreNames.contains('UserSettings')) dbRef.createObjectStore('UserSettings', { keyPath: 'id' });
+        };
+        request.onsuccess = (e) => {
+          db = e.target.result;
+          resolve(true);
+        };
+        request.onerror = () => resolve(false);
+      });
+    }
+
+    async function getStoreData(storeName) {
+      if (db) {
+        return new Promise((resolve) => {
+          const tx = db.transaction(storeName, 'readonly');
+          const store = tx.objectStore(storeName);
+          const req = store.getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => resolve([]);
+        });
+      } else {
+        const val = localStorage.getItem(`pf_${storeName}`);
+        return val ? JSON.parse(val) : [];
+      }
+    }
+
+    async function saveStoreItem(storeName, item) {
+      if (db) {
+        return new Promise((resolve) => {
+          const tx = db.transaction(storeName, 'readwrite');
+          const store = tx.objectStore(storeName);
+          store.put(item);
+          tx.oncomplete = () => resolve(true);
+        });
+      } else {
+        let items = await getStoreData(storeName);
+        const idx = items.findIndex(i => i.id === item.id);
+        if (idx >= 0) items[idx] = item;
+        else items.push(item);
+        localStorage.setItem(`pf_${storeName}`, JSON.stringify(items));
+        return true;
+      }
+    }
+
+    async function deleteStoreItem(storeName, id) {
+      if (db) {
+        return new Promise((resolve) => {
+          const tx = db.transaction(storeName, 'readwrite');
+          const store = tx.objectStore(storeName);
+          store.delete(id);
+          tx.oncomplete = () => resolve(true);
+        });
+      } else {
+        let items = await getStoreData(storeName);
+        items = items.filter(i => i.id !== id);
+        localStorage.setItem(`pf_${storeName}`, JSON.stringify(items));
+        return true;
+      }
+    }
+
+    async function clearStore(storeName) {
+      if (db) {
+        return new Promise((resolve) => {
+          const tx = db.transaction(storeName, 'readwrite');
+          const store = tx.objectStore(storeName);
+          store.clear();
+          tx.oncomplete = () => resolve(true);
+        });
+      } else {
+        localStorage.removeItem(`pf_${storeName}`);
+        return true;
+      }
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      await initDB();
+      const now = new Date();
+      const isoNow = new Date(now.getTime() - (now.getTimezoneOffset() * 60000)).toISOString().slice(0, 16);
+      document.getElementById('tx-date').value = isoNow;
+      document.getElementById('transfer-date').value = isoNow;
+      document.getElementById('header-date').innerText = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+      const existingAccounts = await getStoreData('Accounts');
+      const isInitialized = localStorage.getItem('pf_initialized');
+
+      if (!isInitialized && existingAccounts.length === 0) {
+        await seedDemoData(false);
+      }
+
+      await refreshUI();
+    });
+
+    async function seedDemoData(reload = true) {
+      await clearStore('Accounts');
+      await clearStore('Transactions');
+      await clearStore('Budgets');
+      await clearStore('UserSettings');
+
+      for (let acc of defaultAccounts) await saveStoreItem('Accounts', acc);
+      for (let b of defaultBudgets) await saveStoreItem('Budgets', b);
+      await saveStoreItem('UserSettings', defaultSettings);
+
+      localStorage.setItem('pf_initialized', 'true');
+      if (reload) await refreshUI();
+    }
+
+    async function clearAllData() {
+      if (!confirm("Are you sure you want to clear all data?")) return;
+      await clearStore('Accounts');
+      await clearStore('Transactions');
+      await clearStore('Budgets');
+      await clearStore('UserSettings');
+      await refreshUI();
+    }
+
+    // MAIN UNIFIED SYNCHRONIZATION FUNCTION
+    async function refreshUI() {
+      const accounts = await getStoreData('Accounts');
+      const transactions = await getStoreData('Transactions');
+      const budgets = await getStoreData('Budgets');
+      const settingsArr = await getStoreData('UserSettings');
+      const settings = settingsArr.find(s => s.id === 'user_settings') || defaultSettings;
+
+      renderHome(accounts, transactions, settings);
+      renderAccounts(accounts);
+      renderTransactions(transactions, accounts);
+      renderBudget(budgets, transactions);
+      populateAccountDropdowns(accounts);
+      
+      document.getElementById('setup-income').value = settings.monthly_income || 0;
+      document.getElementById('setup-savings-goal').value = settings.monthly_savings_goal || 0;
+
+      lucide.createIcons();
+    }
+
+    // HOME TAB RENDER (FULL REAL-TIME SYNCHRONIZATION)
+    function renderHome(accounts, transactions, settings) {
+      const now = new Date();
+      const currentMonth = now.getMonth();
+      const currentYear = now.getFullYear();
+
+      const mtdTransactions = transactions.filter(t => {
+        const d = new Date(t.date);
+        return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
+      });
+
+      const incomeMTD = mtdTransactions.filter(t => t.type === 'income').reduce((acc, t) => acc + t.amount, 0);
+      const expenseMTD = mtdTransactions.filter(t => t.type === 'expense').reduce((acc, t) => acc + t.amount, 0);
+
+      document.getElementById('home-mtd-income').innerText = `$${incomeMTD.toFixed(2)}`;
+      document.getElementById('home-mtd-expenses').innerText = `$${expenseMTD.toFixed(2)}`;
+
+      const targetSavings = settings.monthly_savings_goal || 0;
+      const actualSaved = Math.max(0, incomeMTD - expenseMTD);
+      const savingsPct = targetSavings > 0 ? Math.min(100, Math.round((actualSaved / targetSavings) * 100)) : 0;
+
+      document.getElementById('home-savings-text').innerText = `$${actualSaved.toFixed(0)} / $${targetSavings.toFixed(0)}`;
+      document.getElementById('home-savings-bar').style.width = `${savingsPct}%`;
+      document.getElementById('savings-badge').innerText = `${savingsPct}%`;
+
+      // Calculate Daily Allowance dynamically
+      const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+      const remainingDays = Math.max(1, daysInMonth - now.getDate() + 1);
+      const estimatedIncome = settings.monthly_income || 0;
+      const spendablePool = Math.max(0, estimatedIncome - targetSavings - expenseMTD);
+      const dailyAllowance = spendablePool / remainingDays;
+
+      document.getElementById('daily-allowance-amount').innerText = `$${dailyAllowance.toFixed(2)}`;
+      document.getElementById('daily-allowance-sub').innerText = `${remainingDays} days remaining this month`;
+
+      // Home Feed Sync
+      const recentList = document.getElementById('home-recent-list');
+      recentList.innerHTML = '';
+      const recent = [...transactions].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 5);
+
+      if (recent.length === 0) {
+        recentList.innerHTML = `<div class="text-xs text-taupe text-center py-4">No recent activity</div>`;
+      } else {
+        recent.forEach(t => {
+          const isExp = t.type === 'expense';
+          const isTrans = t.type === 'transfer';
+          let textColor = isExp ? 'text-terracotta' : 'text-sage';
+          let prefix = isExp ? '-' : '+';
+
+          if (isTrans) {
+            textColor = 'text-slate';
+            prefix = '';
+          }
+
+          recentList.innerHTML += `
+            <div class="bg-card p-3 rounded-2xl border border-stone-200/60 flex justify-between items-center">
+              <div>
+                <div class="font-bold text-xs text-slate">${t.note || t.category || 'Transaction'}</div>
+                <div class="text-[10px] text-taupe">${new Date(t.date).toLocaleDateString()}</div>
+              </div>
+              <div class="font-bold text-xs ${textColor}">
+                ${prefix}$${t.amount.toFixed(2)}
+              </div>
+            </div>
+          `;
+        });
+      }
+    }
+
+    // ACCOUNTS TAB RENDER
+    function renderAccounts(accounts) {
+      const listContainer = document.getElementById('accounts-list');
+      listContainer.innerHTML = '';
+
+      let totalAssets = 0;
+      let totalLiabilities = 0;
+
+      accounts.forEach(acc => {
+        const net = (acc.dr_amount || 0) - (acc.cr_amount || 0);
+        acc.net_balance = net;
+
+        if (net >= 0) totalAssets += net;
+        else totalLiabilities += Math.abs(net);
+
+        listContainer.innerHTML += `
+          <div class="bg-card border border-stone-200/80 rounded-2xl p-4 flex justify-between items-center shadow-sm">
+            <div class="flex items-center space-x-3">
+              <div class="w-10 h-10 rounded-2xl bg-stone-200/60 flex items-center justify-center text-slate">
+                <i data-lucide="${getAccountIcon(acc.type)}" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h4 class="font-bold text-sm text-slate">${acc.name}</h4>
+                <span class="text-[10px] uppercase font-bold text-taupe tracking-wider">${acc.type.replace('_', ' ')}</span>
+              </div>
+            </div>
+            <div class="flex items-center space-x-3">
+              <div class="text-right">
+                <div class="font-black text-sm ${net < 0 ? 'text-terracotta' : 'text-slate'}">$${net.toFixed(2)}</div>
+                <div class="text-[10px] text-taupe">Dr: $${(acc.dr_amount||0).toFixed(0)} | Cr: $${(acc.cr_amount||0).toFixed(0)}</div>
+              </div>
+              <button onclick="editAccount('${acc.id}')" class="text-taupe hover:text-slate p-1">
+                <i data-lucide="edit-2" class="w-4 h-4"></i>
+              </button>
+              <button onclick="handleDeleteAccount('${acc.id}')" class="text-red-400 hover:text-red-600 p-1">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      });
+
+      const netWorth = totalAssets - totalLiabilities;
+      document.getElementById('accounts-net-worth').innerText = `$${netWorth.toFixed(2)}`;
+      document.getElementById('total-assets-val').innerText = `$${totalAssets.toFixed(0)}`;
+      document.getElementById('total-liabilities-val').innerText = `$${totalLiabilities.toFixed(0)}`;
+    }
+
+    async function handleDeleteAccount(id) {
+      if (!confirm("Are you sure you want to delete this account?")) return;
+      await deleteStoreItem('Accounts', id);
+      await refreshUI();
+    }
+
+    // TRANSACTIONS FEED RENDER
+    function renderTransactions(transactions, accounts) {
+      const feed = document.getElementById('tx-feed');
+      const chipsContainer = document.getElementById('tx-account-chips');
+      feed.innerHTML = '';
+      chipsContainer.innerHTML = '';
+
+      chipsContainer.innerHTML += `
+        <button onclick="filterTxByAccount('all')" class="px-3 py-1 rounded-xl text-xs font-bold whitespace-nowrap ${selectedFilterAccount === 'all' ? 'bg-slate text-white' : 'bg-card text-taupe border border-stone-200'}">All</button>
+      `;
+      accounts.forEach(acc => {
+        chipsContainer.innerHTML += `
+          <button onclick="filterTxByAccount('${acc.id}')" class="px-3 py-1 rounded-xl text-xs font-bold whitespace-nowrap ${selectedFilterAccount === acc.id ? 'bg-slate text-white' : 'bg-card text-taupe border border-stone-200'}">${acc.name}</button>
+        `;
+      });
+
+      let filtered = transactions;
+      if (selectedFilterAccount !== 'all') {
+        filtered = transactions.filter(t => t.account_id === selectedFilterAccount);
+      }
+
+      const totalInc = filtered.filter(t => t.type === 'income').reduce((a, b) => a + b.amount, 0);
+      const totalExp = filtered.filter(t => t.type === 'expense').reduce((a, b) => a + b.amount, 0);
+
+      document.getElementById('tx-summary-income').innerText = `$${totalInc.toFixed(0)}`;
+      document.getElementById('tx-summary-expense').innerText = `$${totalExp.toFixed(0)}`;
+      document.getElementById('tx-summary-surplus').innerText = `$${(totalInc - totalExp).toFixed(0)}`;
+
+      if (filtered.length === 0) {
+        feed.innerHTML = `<div class="text-center text-taupe text-xs py-8">No transactions found</div>`;
+        return;
+      }
+
+      filtered.sort((a, b) => new Date(b.date) - new Date(a.date)).forEach(t => {
+        const acc = accounts.find(a => a.id === t.account_id);
+        const isExp = t.type === 'expense';
+        feed.innerHTML += `
+          <div class="bg-card border border-stone-200/70 p-4 rounded-2xl flex justify-between items-center shadow-sm">
+            <div class="flex items-center space-x-3">
+              <div class="w-10 h-10 rounded-2xl ${isExp ? 'bg-terracotta/10 text-terracotta' : 'bg-sage/10 text-sage'} flex items-center justify-center font-bold">
+                <i data-lucide="${isExp ? 'arrow-up-right' : 'arrow-down-left'}" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h4 class="font-bold text-xs text-slate">${t.note || t.category || 'Transaction'}</h4>
+                <div class="text-[10px] text-taupe">${acc ? acc.name : 'Unknown'} • ${new Date(t.date).toLocaleDateString()}</div>
+              </div>
+            </div>
+            <div class="flex items-center space-x-2">
+              <span class="font-extrabold text-xs ${isExp ? 'text-terracotta' : 'text-sage'}">${isExp ? '-' : '+'}$${t.amount.toFixed(2)}</span>
+              <button onclick="handleDeleteTransaction('${t.id}')" class="text-taupe hover:text-red-500 p-1"><i data-lucide="trash" class="w-3.5 h-3.5"></i></button>
+            </div>
+          </div>
+        `;
+      });
+    }
+
+    function filterTxByAccount(accId) {
+      selectedFilterAccount = accId;
+      refreshUI();
+    }
+
+    async function handleDeleteTransaction(id) {
+      if (!confirm("Delete transaction?")) return;
+      await deleteStoreItem('Transactions', id);
+      await refreshUI();
+    }
+
+    // BUDGET TAB RENDER
+    function renderBudget(budgets, transactions) {
+      const list = document.getElementById('budget-caps-list');
+      list.innerHTML = '';
+
+      const now = new Date();
+      const mtdTx = transactions.filter(t => {
+        const d = new Date(t.date);
+        return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear() && t.type === 'expense';
+      });
+
+      const categories = [];
+      const spentData = [];
+      const limitData = [];
+
+      if (budgets.length === 0) {
+        list.innerHTML = `<div class="text-center text-taupe text-xs py-8">No budget caps set. Click "Add Cap" above.</div>`;
+      } else {
+        budgets.forEach(b => {
+          const spent = mtdTx.filter(t => t.category === b.category_name).reduce((acc, t) => acc + t.amount, 0);
+          const pct = Math.min(100, Math.round((spent / b.monthly_limit) * 100));
+
+          categories.push(b.category_name);
+          spentData.push(spent);
+          limitData.push(b.monthly_limit);
+
+          list.innerHTML += `
+            <div class="bg-card border border-stone-200/80 p-4 rounded-2xl space-y-2">
+              <div class="flex justify-between items-center text-xs">
+                <span class="font-bold text-slate">${b.category_name}</span>
+                <div class="flex items-center space-x-2">
+                  <span class="font-bold text-taupe">$${spent.toFixed(0)} / $${b.monthly_limit.toFixed(0)} (${pct}%)</span>
+                  <button onclick="editBudgetCap('${b.id}')" class="text-taupe hover:text-slate p-1">
+                    <i data-lucide="edit-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button onclick="handleDeleteBudgetCap('${b.id}')" class="text-red-400 hover:text-red-600 p-1">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+              <div class="w-full bg-stone-200/80 h-2.5 rounded-full overflow-hidden">
+                <div class="h-full ${pct > 90 ? 'bg-terracotta' : 'bg-sage'} transition-all duration-300" style="width: ${pct}%"></div>
+              </div>
+            </div>
+          `;
+        });
+      }
+
+      const ctx = document.getElementById('budgetChart').getContext('2d');
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: categories,
+          datasets: [
+            { label: 'Spent', data: spentData, backgroundColor: '#E07A5F', borderRadius: 8 },
+            { label: 'Limit', data: limitData, backgroundColor: '#81B29A', borderRadius: 8 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 10 } } } },
+          scales: { y: { beginAtZero: true }, x: { grid: { display: false } } }
+        }
+      });
+    }
+
+    // BUDGET MODAL HELPERS & HANDLERS
+    function openBudgetCapModal(id = '', categoryName = '', limit = '') {
+      document.getElementById('budget-cap-id').value = id;
+      document.getElementById('budget-limit').value = limit;
+
+      const titleEl = document.getElementById('budget-cap-modal-title');
+      const categorySelect = document.getElementById('budget-category');
+
+      if (id) {
+        titleEl.innerText = "Edit Category Cap";
+        categorySelect.value = categoryName;
+        categorySelect.disabled = true;
+      } else {
+        titleEl.innerText = "Set Category Cap";
+        categorySelect.disabled = false;
+      }
+
+      openModal('modal-budget-cap');
+    }
+
+    async function editBudgetCap(id) {
+      const budgets = await getStoreData('Budgets');
+      const target = budgets.find(b => b.id === id);
+      if (target) {
+        openBudgetCapModal(target.id, target.category_name, target.monthly_limit);
+      }
+    }
+
+    async function handleDeleteBudgetCap(id) {
+      if (!confirm("Are you sure you want to delete this budget cap?")) return;
+      await deleteStoreItem('Budgets', id);
+      await refreshUI();
+    }
+
+    async function handleSetBudgetCap(e) {
+      e.preventDefault();
+      const capId = document.getElementById('budget-cap-id').value;
+      const category_name = document.getElementById('budget-category').value;
+      const monthly_limit = parseFloat(document.getElementById('budget-limit').value);
+
+      const budgets = await getStoreData('Budgets');
+
+      let item;
+      if (capId) {
+        item = { id: capId, category_name, monthly_limit };
+      } else {
+        const existing = budgets.find(b => b.category_name === category_name);
+        item = { id: existing ? existing.id : `b-${Date.now()}`, category_name, monthly_limit };
+      }
+
+      await saveStoreItem('Budgets', item);
+      closeModal('modal-budget-cap');
+      await refreshUI();
+    }
+
+    // HANDLERS
+    async function handleAddAccount(e) {
+      e.preventDefault();
+      const name = document.getElementById('account-name').value;
+      const type = document.getElementById('account-type').value;
+      const dr = parseFloat(document.getElementById('account-dr').value) || 0;
+      const cr = parseFloat(document.getElementById('account-cr').value) || 0;
+
+      const newAcc = {
+        id: `acc-${Date.now()}`,
+        name,
+        type,
+        dr_amount: dr,
+        cr_amount: cr,
+        net_balance: dr - cr
+      };
+
+      await saveStoreItem('Accounts', newAcc);
+      e.target.reset();
+      await refreshUI();
+      switchTab('accounts');
+    }
+
+    async function handleSaveEditedAccount(e) {
+      e.preventDefault();
+      const id = document.getElementById('edit-account-id').value;
+      const name = document.getElementById('edit-account-name').value;
+      const type = document.getElementById('edit-account-type').value;
+      const dr = parseFloat(document.getElementById('edit-account-dr').value) || 0;
+      const cr = parseFloat(document.getElementById('edit-account-cr').value) || 0;
+
+      const updated = { id, name, type, dr_amount: dr, cr_amount: cr, net_balance: dr - cr };
+      await saveStoreItem('Accounts', updated);
+      closeModal('modal-edit-account');
+      await refreshUI();
+    }
+
+    async function editAccount(id) {
+      const accounts = await getStoreData('Accounts');
+      const acc = accounts.find(a => a.id === id);
+      if (!acc) return;
+
+      document.getElementById('edit-account-id').value = acc.id;
+      document.getElementById('edit-account-name').value = acc.name;
+      document.getElementById('edit-account-type').value = acc.type;
+      document.getElementById('edit-account-dr').value = acc.dr_amount || 0;
+      document.getElementById('edit-account-cr').value = acc.cr_amount || 0;
+
+      openModal('modal-edit-account');
+    }
+
+    async function handleCreateTransaction(e) {
+      e.preventDefault();
+      const type = document.getElementById('tx-type').value;
+      const amount = parseFloat(document.getElementById('tx-amount').value);
+      const category = document.getElementById('tx-category').value;
+      const account_id = document.getElementById('tx-account').value;
+      const date = document.getElementById('tx-date').value;
+      const note = document.getElementById('tx-note').value;
+
+      const tx = { id: `tx-${Date.now()}`, type, amount, category, account_id, date, note };
+      await saveStoreItem('Transactions', tx);
+
+      const accounts = await getStoreData('Accounts');
+      const acc = accounts.find(a => a.id === account_id);
+      if (acc) {
+        if (type === 'expense') acc.cr_amount = (acc.cr_amount || 0) + amount;
+        else acc.dr_amount = (acc.dr_amount || 0) + amount;
+        await saveStoreItem('Accounts', acc);
+      }
+
+      closeModal('modal-expense-income');
+      e.target.reset();
+      await refreshUI();
+    }
+
+    async function handleCreateTransfer(e) {
+      e.preventDefault();
+      const fromId = document.getElementById('transfer-from').value;
+      const toId = document.getElementById('transfer-to').value;
+      const amount = parseFloat(document.getElementById('transfer-amount').value);
+      const date = document.getElementById('transfer-date').value;
+      const note = document.getElementById('transfer-note').value;
+
+      if (fromId === toId) {
+        alert("Source and destination accounts must be different.");
+        return;
+      }
+
+      const accounts = await getStoreData('Accounts');
+      const fromAcc = accounts.find(a => a.id === fromId);
+      const toAcc = accounts.find(a => a.id === toId);
+
+      if (fromAcc && toAcc) {
+        fromAcc.cr_amount = (fromAcc.cr_amount || 0) + amount;
+        toAcc.dr_amount = (toAcc.dr_amount || 0) + amount;
+
+        await saveStoreItem('Accounts', fromAcc);
+        await saveStoreItem('Accounts', toAcc);
+
+        const tx = { id: `tx-${Date.now()}`, type: 'transfer', amount, category: 'Transfer', account_id: fromId, date, note: `Transfer to ${toAcc.name}: ${note}` };
+        await saveStoreItem('Transactions', tx);
+      }
+
+      closeModal('modal-transfer');
+      e.target.reset();
+      await refreshUI();
+    }
+
+    async function handleReconcile(e) {
+      e.preventDefault();
+      const account_id = document.getElementById('reconcile-account').value;
+      const actual = parseFloat(document.getElementById('reconcile-actual').value);
+
+      const accounts = await getStoreData('Accounts');
+      const acc = accounts.find(a => a.id === account_id);
+
+      if (acc) {
+        const currentNet = (acc.dr_amount || 0) - (acc.cr_amount || 0);
+        const diff = actual - currentNet;
+
+        if (diff >= 0) acc.dr_amount = (acc.dr_amount || 0) + diff;
+        else acc.cr_amount = (acc.cr_amount || 0) + Math.abs(diff);
+
+        await saveStoreItem('Accounts', acc);
+      }
+
+      closeModal('modal-reconcile');
+      e.target.reset();
+      await refreshUI();
+    }
+
+    async function handleSaveSettings(e) {
+      e.preventDefault();
+      const income = parseFloat(document.getElementById('setup-income').value);
+      const savings = parseFloat(document.getElementById('setup-savings-goal').value);
+
+      await saveStoreItem('UserSettings', { id: 'user_settings', monthly_income: income, monthly_savings_goal: savings });
+      await refreshUI();
+      alert("Settings saved successfully!");
+    }
+
+    // HELPER UTILITIES
+    function populateAccountDropdowns(accounts) {
+      const selects = ['tx-account', 'transfer-from', 'transfer-to', 'reconcile-account'];
+      selects.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.innerHTML = '';
+        accounts.forEach(acc => {
+          el.innerHTML += `<option value="${acc.id}">${acc.name} ($${((acc.dr_amount||0)-(acc.cr_amount||0)).toFixed(2)})</option>`;
+        });
+      });
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.replace('text-terracotta', 'text-taupe'));
+      document.getElementById(`nav-${tabId}`).classList.replace('text-taupe', 'text-terracotta');
+
+      refreshUI();
+    }
+
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    function toggleFabMenu() {
+      document.getElementById('fab-menu').classList.toggle('hidden');
+    }
+
+    function setTxType(type) {
+      document.getElementById('tx-type').value = type;
+      const expBtn = document.getElementById('type-btn-expense');
+      const incBtn = document.getElementById('type-btn-income');
+
+      if (type === 'expense') {
+        expBtn.className = "py-2 rounded-xl text-xs font-bold bg-terracotta text-white shadow-sm";
+        incBtn.className = "py-2 rounded-xl text-xs font-bold text-slate";
+        document.getElementById('category-container').classList.remove('hidden');
+      } else {
+        incBtn.className = "py-2 rounded-xl text-xs font-bold bg-sage text-white shadow-sm";
+        expBtn.className = "py-2 rounded-xl text-xs font-bold text-slate";
+        document.getElementById('category-container').classList.add('hidden');
+      }
+    }
+
+    function selectAccType(type) {
+      document.getElementById('account-type').value = type;
+      document.querySelectorAll('.acc-type-btn').forEach(b => {
+        b.className = "acc-type-btn bg-white border border-stone-300 py-1.5 rounded-xl text-xs font-bold text-slate";
+      });
+      event.target.className = "acc-type-btn bg-terracotta text-white py-1.5 rounded-xl text-xs font-bold";
+    }
+
+    function getAccountIcon(type) {
+      switch (type) {
+        case 'cash': return 'banknote';
+        case 'credit_card': return 'credit-card';
+        case 'bank': return 'building-2';
+        case 'e_wallet': return 'smartphone';
+        default: return 'wallet';
+      }
+    }
+  </script>
+</body>
+</html>
